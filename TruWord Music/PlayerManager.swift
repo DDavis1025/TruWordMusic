@@ -346,16 +346,16 @@ class PlayerManager: ObservableObject {
     
     // MARK: - MusicKit Playback
     
-    private func playWithApplicationMusicPlayer(
+   private func playWithApplicationMusicPlayer(
         _ song: Song,
         songs: [Song],
         albumWithTracks: AlbumWithTracks?,
         playFromAlbum: Bool
     ) {
         let player = ApplicationMusicPlayer.shared
-        
+
         let queueSongs: [Song]
-        
+
         if let albumWithTracks,
            albumWithTracks.tracks.contains(song),
            playFromAlbum {
@@ -363,38 +363,45 @@ class PlayerManager: ObservableObject {
         } else {
             queueSongs = songs
         }
-        
-        Task { @MainActor in
-            self.currentlyPlayingSong = song
-            self.lastPlayedSongs = songs
-            self.lastAlbumWithTracks = albumWithTracks
-            self.lastPlayFromAlbum = playFromAlbum
-            
-            if playFromAlbum, let albumWithTracks {
-                Task {
-                    await addRecentlyPlayedAlbum(albumWithTracks.album)
-                }
+
+        // Update the selected song immediately.
+        currentlyPlayingSong = song
+        lastPlayedSongs = songs
+        lastAlbumWithTracks = albumWithTracks
+        lastPlayFromAlbum = playFromAlbum
+
+        if playFromAlbum, let albumWithTracks {
+            Task {
+                await addRecentlyPlayedAlbum(albumWithTracks.album)
             }
         }
-        
-        guard let startIndex = queueSongs.firstIndex(of: song) else {
+
+        guard let startIndex = queueSongs.firstIndex(where: {
+            $0.id == song.id
+        }) else {
             print("ERROR: Song not found in queueSongs! Falling back to single song.")
+
             player.queue = ApplicationMusicPlayer.Queue(for: [song])
             startPlayback()
             return
         }
-        
-        let queue = ApplicationMusicPlayer.Queue(for: queueSongs, startingAt: queueSongs[startIndex])
+
+        let queue = ApplicationMusicPlayer.Queue(
+            for: queueSongs,
+            startingAt: queueSongs[startIndex]
+        )
+
         player.queue = queue
-        
+
         queueWasExplicitlySet = true
-        
+
         observePlaybackState(
             songs: queueSongs,
             albumWithTracks: albumWithTracks,
-            playFromAlbum: playFromAlbum
+            playFromAlbum: playFromAlbum,
+            expectedStartingSongID: song.id
         )
-        
+
         startPlayback()
         startPlaybackTimer()
     }
@@ -761,40 +768,58 @@ class PlayerManager: ObservableObject {
     private func observePlaybackState(
         songs: [Song],
         albumWithTracks: AlbumWithTracks?,
-        playFromAlbum: Bool
+        playFromAlbum: Bool,
+        expectedStartingSongID: MusicItemID? = nil
     ) {
-        
         playbackObservationTask?.cancel()
+
         playbackObservationTask = Task {
             let player = ApplicationMusicPlayer.shared
+
             var previousSong: Song? = currentlyPlayingSong
-            
-            // NEW: track end detection
+
+            // Wait for MusicKit to report the song the user selected.
+            var hasConfirmedInitialEntry = expectedStartingSongID == nil
+
+            // Track end detection
             var didFireEndForCurrentSong: Bool = false
             var previousTime: TimeInterval = 0
-            
+
             while true {
                 if Task.isCancelled { break }
+
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
-                
+
+                if Task.isCancelled { break }
+
+                // Confirm the initial queue entry before processing it.
+                if !hasConfirmedInitialEntry {
+                    guard let currentEntry = player.queue.currentEntry,
+                          case .song(let queuedSong) = currentEntry.item,
+                          queuedSong.id == expectedStartingSongID else {
+                        continue
+                    }
+
+                    hasConfirmedInitialEntry = true
+                }
+
                 await trackSubscriptionPlayback()
-                
-                // MARK: - END DETECTION (Apple Music fix)
+
+                // MARK: - END DETECTION
+
                 let currentTime = player.playbackTime
                 let duration = self.currentlyPlayingSong?.duration ?? 0
-                
+
                 if duration > 0 {
-                    
                     // Song restarted (repeat one / restarted from beginning)
                     let didRestart = currentTime < previousTime
-                    
+
                     if didRestart && !didFireEndForCurrentSong {
-                        
                         didFireEndForCurrentSong = true
-                        
+
                         let wasSkip = userSkippedSong
                         userSkippedSong = false
-                        
+
                         if !wasSkip {
                             if ReviewManager.shouldShowReviewPrompt() {
                                 if UIApplication.shared.applicationState == .active {
@@ -805,32 +830,38 @@ class PlayerManager: ObservableObject {
                             }
                         }
                     }
-                    
-                    // reset once playback has progressed again
+
+                    // Reset once playback has progressed again
                     if currentTime > 1.0 {
                         didFireEndForCurrentSong = false
                     }
                 }
-                
+
                 previousTime = currentTime
-                
-                // MARK: - EXISTING QUEUE TRACKING (UNCHANGED LOGIC)
+
+                // MARK: - EXISTING QUEUE TRACKING
+
                 if let currentEntry = player.queue.currentEntry {
                     switch currentEntry.item {
+
                     case .song(let song):
+
                         let matchedSong: Song?
-                        
+
                         if playFromAlbum, let albumWithTracks {
-                            matchedSong = albumWithTracks.tracks.first(where: { $0.id == song.id })
+                            matchedSong = albumWithTracks.tracks.first(
+                                where: { $0.id == song.id }
+                            )
                         } else {
-                            matchedSong = songs.first(where: { $0.id == song.id })
+                            matchedSong = songs.first(
+                                where: { $0.id == song.id }
+                            )
                         }
-                        
+
                         if let matchedSong, matchedSong != previousSong {
-                            
                             let wasSkip = userSkippedSong
                             userSkippedSong = false
-                            
+
                             if !wasSkip {
                                 if ReviewManager.shouldShowReviewPrompt() {
                                     if UIApplication.shared.applicationState == .active {
@@ -840,14 +871,16 @@ class PlayerManager: ObservableObject {
                                     }
                                 }
                             }
-                            
+
                             previousSong = matchedSong
                             currentlyPlayingSong = matchedSong
                             isPlaying = (player.state.playbackStatus == .playing)
                         }
+
                     default:
                         break
                     }
+
                 } else {
                     isPlaying = false
                 }
