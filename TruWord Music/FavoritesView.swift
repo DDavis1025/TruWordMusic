@@ -193,8 +193,8 @@ struct FavoritesView: View {
                         Button {
                             playAllFavorites()
                         } label: {
-                            Label("Play All", systemImage: "play.fill")
-                                .font(.subheadline)
+                            Label("Play", systemImage: "play.fill")
+                                .font(.headline)
                                 .fontWeight(.semibold)
                                 .frame(width: 120)
                                 .frame(height: 39)
@@ -207,7 +207,7 @@ struct FavoritesView: View {
                             shuffleFavorites()
                         } label: {
                             Label("Shuffle", systemImage: "shuffle")
-                                .font(.subheadline)
+                                .font(.headline)
                                 .fontWeight(.semibold)
                                 .frame(width: 120)
                                 .frame(height: 39)
@@ -373,6 +373,10 @@ struct FavoritesView: View {
     private func playAllFavorites() {
         UIApplication.shared.dismissKeyboard()
         
+        if playerManager.repeatMode == .one {
+            playerManager.toggleRepeatMode()
+        }
+        
         let songs = favoritesManager.favoriteSongs
         guard let firstSong = songs.first else { return }
         
@@ -397,6 +401,10 @@ struct FavoritesView: View {
     
     private func shuffleFavorites() {
         UIApplication.shared.dismissKeyboard()
+        
+        if playerManager.repeatMode == .one {
+            playerManager.toggleRepeatMode()
+        }
         
         let songs = favoritesManager.favoriteSongs.shuffled()
         guard let firstSong = songs.first else { return }

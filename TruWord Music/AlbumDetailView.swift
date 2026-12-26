@@ -12,6 +12,7 @@ struct AlbumDetailView: View {
     @State private var resolvedAlbum: Album?
     @State private var moreByArtist: Artist?
     @State private var moreByAlbums: [Album] = []
+    @Environment(\.colorScheme) var colorScheme
     @Binding var isPlayingFromAlbum: Bool
     @Binding var albumWithTracks: AlbumWithTracks?
     @ObservedObject var networkMonitor: NetworkMonitor
@@ -121,7 +122,30 @@ struct AlbumDetailView: View {
                             }
                             .buttonStyle(.plain)
                             
-                            if let appleMusicURL, !playerManager.appleMusicSubscription {
+                            if playerManager.appleMusicSubscription {
+
+                                HStack {
+                                    Spacer()
+
+                                    Button {
+                                        playAllAlbumTracks()
+                                    } label: {
+                                        HStack(spacing: 7) {
+                                            Image(systemName: "play.fill")
+                                            Text("Play")
+                                        }
+                                        .font(.headline)
+                                        .fontWeight(.semibold)
+                                        .frame(width: 120, height: 39)
+                                        .foregroundStyle(colorScheme == .light ? .white : .black)
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .tint(.primary)
+
+                                    Spacer()
+                                }
+                                .padding(.top, 21)
+                            } else if let appleMusicURL {
                                 
                                 HStack {
                                     Spacer()
@@ -130,7 +154,7 @@ struct AlbumDetailView: View {
                                         .resizable()
                                         .scaledToFit()
                                         .frame(height: min(UIScreen.main.bounds.width * 0.095, 62))
-                                        .padding(.top, 20.2)
+                                        .padding(.top, 21)
                                         .onTapGesture {
                                             Analytics.logEvent("apple_music_link_tapped", parameters: [
                                                 "source": "album_detail",
@@ -142,11 +166,10 @@ struct AlbumDetailView: View {
                                     Spacer()
                                 }
                             }
-                            
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.top, 8)
-                        .padding(.bottom, 15)
+                        .padding(.bottom, 23)
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
@@ -540,6 +563,38 @@ struct AlbumDetailView: View {
         } catch {
             print("Failed to open artist: \(error)")
         }
+    }
+    
+    private func playAllAlbumTracks() {
+
+        if playerManager.repeatMode == .one {
+            playerManager.toggleRepeatMode()
+        }
+
+        let songs = tracks
+
+        guard let firstSong = songs.first(where: {
+            ($0.releaseDate == nil || $0.releaseDate! <= Date()) &&
+            $0.playParameters != nil
+        }) else { return }
+
+        Analytics.logEvent("album_play_all_pressed", parameters: [
+            "album_id": album.id.rawValue,
+            "album_title": album.title,
+            "track_count": songs.count
+        ])
+
+        albumWithTracks = AlbumWithTracks(
+            album: album,
+            tracks: songs
+        )
+
+        playerManager.stopFavoritesShuffle()
+        playerManager.playbackSource = .album
+
+        playSong(firstSong)
+
+        isPlayingFromAlbum = true
     }
     
     func setSelectedAlbum(album: Album) async {
