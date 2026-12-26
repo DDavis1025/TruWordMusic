@@ -7,7 +7,6 @@ struct AlbumDetailView: View {
     let playSong: (Song) -> Void
     @State private var tracks: [Song] = []
     @State private var isLoading = true
-    @State private var isArtistPressed = false
     @State private var relatedAlbums: [Album] = []
     @State private var resolvedAlbum: Album?
     @State private var moreByArtist: Artist?
@@ -97,12 +96,6 @@ struct AlbumDetailView: View {
                                 .padding(.horizontal, 10)
                             
                             Button {
-                                isArtistPressed = true
-
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                    isArtistPressed = false
-                                }
-
                                 Analytics.logEvent("artist_from_album_tapped", parameters: [
                                     "artist_name": album.artistName,
                                     "album_id": album.id.rawValue
@@ -114,13 +107,13 @@ struct AlbumDetailView: View {
                             } label: {
                                 Text(album.artistName)
                                     .font(.system(size: 18, weight: .regular))
-                                    .foregroundColor(isArtistPressed ? .secondary : .primary)
+                                    .foregroundColor(.primary)
                                     .frame(maxWidth: .infinity, alignment: .center)
                                     .padding(.horizontal, 10)
                                     .multilineTextAlignment(.center)
-                                    .animation(.easeOut(duration: 0.1), value: isArtistPressed)
                             }
                             .buttonStyle(.plain)
+                            .disabled(moreByArtist == nil)
                             
                             if playerManager.appleMusicSubscription {
 
@@ -169,7 +162,7 @@ struct AlbumDetailView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.top, 8)
-                        .padding(.bottom, 23)
+                        .padding(.bottom, 24)
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
