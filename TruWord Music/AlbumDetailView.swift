@@ -127,9 +127,9 @@ struct AlbumDetailView: View {
                                             Image(systemName: "play.fill")
                                             Text("Play")
                                         }
-                                        .font(.headline)
+                                        .font(.subheadline)
                                         .fontWeight(.semibold)
-                                        .frame(width: 120, height: 39)
+                                        .frame(width: 100, height: 29)
                                         .foregroundStyle(colorScheme == .light ? .white : .black)
                                     }
                                     .buttonStyle(.borderedProminent)
@@ -137,7 +137,7 @@ struct AlbumDetailView: View {
 
                                     Spacer()
                                 }
-                                .padding(.top, 21)
+                                .padding(.top, 18.7)
                             } else if let appleMusicURL {
                                 
                                 HStack {
@@ -147,7 +147,7 @@ struct AlbumDetailView: View {
                                         .resizable()
                                         .scaledToFit()
                                         .frame(height: min(UIScreen.main.bounds.width * 0.095, 62))
-                                        .padding(.top, 21)
+                                        .padding(.top, 18.7)
                                         .onTapGesture {
                                             Analytics.logEvent("apple_music_link_tapped", parameters: [
                                                 "source": "album_detail",

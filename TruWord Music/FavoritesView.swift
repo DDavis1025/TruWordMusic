@@ -194,10 +194,9 @@ struct FavoritesView: View {
                             playAllFavorites()
                         } label: {
                             Label("Play", systemImage: "play.fill")
-                                .font(.headline)
+                                .font(.subheadline)
                                 .fontWeight(.semibold)
-                                .frame(width: 120)
-                                .frame(height: 39)
+                                .frame(width: 100, height: 29)
                                 .foregroundStyle(colorScheme == .light ? .white : .black)
                         }
                         .buttonStyle(.borderedProminent)
@@ -207,10 +206,9 @@ struct FavoritesView: View {
                             shuffleFavorites()
                         } label: {
                             Label("Shuffle", systemImage: "shuffle")
-                                .font(.headline)
+                                .font(.subheadline)
                                 .fontWeight(.semibold)
-                                .frame(width: 120)
-                                .frame(height: 39)
+                                .frame(width: 100, height: 29)
                                 .foregroundStyle(.primary)
                         }
                         .buttonStyle(.bordered)
