@@ -891,7 +891,11 @@ class PlayerManager: ObservableObject {
     func checkAppleMusicStatus() async {
         do {
             let subscription = try await MusicSubscription.current
-            appleMusicSubscription = subscription.canPlayCatalogContent
+            let newStatus = subscription.canPlayCatalogContent
+
+            if appleMusicSubscription != newStatus {
+                appleMusicSubscription = newStatus
+            }
         } catch {
             print("Error checking Apple Music subscription: \(error)")
             appleMusicSubscription = false
